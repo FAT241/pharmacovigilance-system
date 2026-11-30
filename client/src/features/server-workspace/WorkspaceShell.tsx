@@ -84,7 +84,7 @@ export function WorkspaceShell({
         width={260}
         collapsedWidth={74}
         collapsed={collapsed}
-        breakpoint="lg"
+        breakpoint="xl"
         onBreakpoint={setCollapsed}
         className="ward-nav"
         theme="light"

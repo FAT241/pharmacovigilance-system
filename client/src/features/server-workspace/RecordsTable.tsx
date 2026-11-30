@@ -67,7 +67,20 @@ export function RecordsTable<Row extends { id: string }>({
     setIssue('')
     setWarning(undefined)
     setEditing(row)
+    form.resetFields()
+    if (row) {
+      form.setFieldsValue(getValues ? getValues(row) : (row as unknown as Record<string, unknown>))
+    }
   }
+
+  useEffect(() => {
+    if (editing !== undefined) {
+      form.resetFields()
+      if (editing) {
+        form.setFieldsValue(getValues ? getValues(editing) : (editing as unknown as Record<string, unknown>))
+      }
+    }
+  }, [editing, form, getValues])
 
   async function save(values: Record<string, unknown>) {
     const target = editing ? editPath?.(editing) : createPath
@@ -189,14 +202,14 @@ export function RecordsTable<Row extends { id: string }>({
         ? records.filter(row => searchText(row).toLocaleLowerCase('vi').includes(query.trim().toLocaleLowerCase('vi')))
         : records} columns={[...columns, ...actions]} loading={loading} scroll={{ x: 720 }} />
       {editing !== undefined && (
-        <Modal open title={editing ? 'Sửa thông tin' : 'Thêm bản ghi'} confirmLoading={saving}
-          okText="Lưu" cancelText="Hủy" onCancel={() => { if (!saving) setEditing(undefined) }} onOk={() => form.submit()}>
+        <Modal destroyOnClose open title={editing ? 'Sửa thông tin' : 'Thêm bản ghi'} confirmLoading={saving}
+          okText="Lưu" cancelText="Hủy" onCancel={() => { if (!saving) { setEditing(undefined); form.resetFields() } }} onOk={() => form.submit()}>
           {issue && <Alert type="error" showIcon message={issue} />}
           {warning && <Alert type="warning" message={warning} showIcon />}
           <Form onValuesChange={(_, values) => setWarning(duplicateHint?.(records.filter(row => row.id !== editing?.id), values))} form={form} layout="vertical" initialValues={editing ? getValues?.(editing) : undefined} onFinish={save} preserve={false}>
             {(editing && editFields ? editFields(editing) ?? fields : fields)?.map(field => (
               <Form.Item key={field.key} name={field.key} label={field.label}
-                rules={[{ required: field.required || (!editing && field.key === 'password'), whitespace: true, message: 'Vui lòng nhập thông tin.' }]}>
+                rules={[{ required: field.required || (!editing && field.key === 'password'), whitespace: field.type !== 'date', message: 'Vui lòng nhập thông tin.' }]}>
                 {field.options ? <Select options={field.options} /> : field.type === 'password' ? <Input.Password /> : <Input type={field.type} />}
               </Form.Item>
             ))}

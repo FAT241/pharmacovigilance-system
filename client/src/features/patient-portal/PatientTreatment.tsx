@@ -90,7 +90,7 @@ function DrugCard({ item }: { item: Item }) {
         </div>
 
         <Tag color={active ? 'success' : 'default'} style={{ borderRadius: 4, margin: 0 }}>
-          {active ? 'Đang uống' : 'Đã kết thúc'}
+          {active ? (item.route === 'Uống' || !item.route ? 'Đang uống' : `Đang dùng (${item.route})`) : 'Đã kết thúc'}
         </Tag>
       </div>
 
@@ -115,7 +115,12 @@ function DrugCard({ item }: { item: Item }) {
         </div>
 
         <div>
-          <span style={{ fontSize: 12, color: '#64748b' }}>Số lần uống: </span>
+          <span style={{ fontSize: 12, color: '#64748b' }}>Đường dùng: </span>
+          <strong style={{ color: '#0f172a', fontSize: 13.5 }}>{item.route || 'Uống'}</strong>
+        </div>
+
+        <div>
+          <span style={{ fontSize: 12, color: '#64748b' }}>{item.route && item.route !== 'Uống' ? 'Số lần dùng: ' : 'Số lần uống: '}</span>
           <strong style={{ color: '#0f172a', fontSize: 13.5 }}>{item.schedule.timesPerDay} lần / ngày</strong>
         </div>
 

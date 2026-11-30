@@ -4,6 +4,17 @@ import type { ClinicalData, SaveChange } from './types'
 import { PatientContext } from './PatientContext'
 import { statusText } from '../../../prescriptions/server/types'
 import {
+  evaluateSymptomStatus,
+  EDEMA_ACTIVE_KEYWORDS,
+  EDEMA_RESOLVED_KEYWORDS,
+  COUGH_ACTIVE_KEYWORDS,
+  COUGH_RESOLVED_KEYWORDS,
+  MYALGIA_ACTIVE_KEYWORDS,
+  MYALGIA_RESOLVED_KEYWORDS,
+  HYPO_ACTIVE_KEYWORDS,
+  HYPO_RESOLVED_KEYWORDS,
+} from './symptom-evaluator'
+import {
   BloodGlucoseIcon,
   BloodPressureIcon,
   HeartbeatPulseIcon,
@@ -70,12 +81,32 @@ export function ClinicalOverview({
     const n = o.medication.name.toLowerCase()
     return n.includes('atorvastatin') || n.includes('lipitor')
   })
+  const isTakingGliclazide = activeOrders.some((o) => {
+    const n = o.medication.name.toLowerCase()
+    return n.includes('gliclazid') || n.includes('diamicron')
+  })
+  const isTakingAntidiabetic = activeOrders.some((o) => {
+    const n = o.medication.name.toLowerCase()
+    return n.includes('gliclazid') || n.includes('diamicron') || n.includes('metformin') || n.includes('glucophage') || n.includes('insulin')
+  })
 
-  const allNotesText = record.progressNotes.map((p) => p.body.toLowerCase()).join(' ')
-  const hasEdemaInNotes = allNotesText.includes('phù') || allNotesText.includes('sưng chân') || allNotesText.includes('edema')
-  const hasCoughInNotes = allNotesText.includes('ho khan') || allNotesText.includes('ho kéo dài')
-  const hasMyalgiaInNotes = allNotesText.includes('đau cơ') || allNotesText.includes('mỏi cơ') || allNotesText.includes('tiêu cơ')
+  const hasEdemaInNotes = evaluateSymptomStatus(record.progressNotes, EDEMA_ACTIVE_KEYWORDS, EDEMA_RESOLVED_KEYWORDS)
+  const hasCoughInNotes = evaluateSymptomStatus(record.progressNotes, COUGH_ACTIVE_KEYWORDS, COUGH_RESOLVED_KEYWORDS)
+  const hasMyalgiaInNotes = evaluateSymptomStatus(record.progressNotes, MYALGIA_ACTIVE_KEYWORDS, MYALGIA_RESOLVED_KEYWORDS)
+  const hasHypoInNotes = evaluateSymptomStatus(record.progressNotes, HYPO_ACTIVE_KEYWORDS, HYPO_RESOLVED_KEYWORDS)
 
+  const latestGlucoseObs = record.observations.find((o) => o.kind === 'GLUCOSE' || o.kind.toLowerCase().includes('đường huyết') || o.kind.toLowerCase().includes('glucose'))
+  const glucoseVal = latestGlucoseObs ? Number(latestGlucoseObs.value) : null
+  const isLowGlucose = glucoseVal !== null && glucoseVal <= 3.9
+
+  const hasDiabetesDiagnosis = record.diagnoses.some(
+    (d) => d.code.startsWith('E10') || d.code.startsWith('E11') || d.code.startsWith('E14') || d.name.toLowerCase().includes('đái tháo đường')
+  ) || record.patient.conditions.some(
+    (c) => c.code.startsWith('E10') || c.code.startsWith('E11') || c.code.startsWith('E14') || c.name.toLowerCase().includes('đái tháo đường')
+  )
+
+  const hasGliclazideHypoSuspected = isTakingGliclazide && (isLowGlucose || hasHypoInNotes)
+  const hasNoDiabetesWarning = isTakingAntidiabetic && !hasDiabetesDiagnosis
   const hasAmloEdemaSuspected = isTakingAmlo && hasEdemaInNotes
   const hasAceiCoughSuspected = isTakingAcei && hasCoughInNotes
   const hasStatinMyopathySuspected = isTakingStatin && hasMyalgiaInNotes
@@ -88,6 +119,70 @@ export function ClinicalOverview({
   return (
     <div style={{ display: 'grid', gap: 18 }}>
       {/* Cảnh báo Dược cảnh giác ADR phát hiện từ Diễn biến lâm sàng / Cân nặng */}
+      {hasGliclazideHypoSuspected && (
+        <Alert
+          type="error"
+          showIcon
+          icon={<ExclamationCircleFilled style={{ fontSize: 20, color: '#dc2626' }} />}
+          message={<strong style={{ fontSize: 14 }}>🚨 Phát hiện nguy cơ ADR Dược cảnh giác: Hạ đường huyết cấp do Gliclazid (Diamicron)</strong>}
+          description={
+            <div>
+              <div>
+                Bệnh nhân đang dùng <strong>Diamicron MR (Gliclazid)</strong> trong khi{' '}
+                {isLowGlucose && <span>chỉ số Glucose máu đo gần nhất: <strong style={{ color: '#dc2626' }}>{glucoseVal} mmol/L</strong> (≤ 3.9 mmol/L - Ngưỡng cảnh báo hạ đường huyết). </span>}
+                {hasHypoInNotes && <span>diễn biến lâm sàng ghi nhận triệu chứng <strong>tụt đường huyết / vã mồ hôi / run tay / bủn rủn</strong>.</span>}
+              </div>
+              <div style={{ marginTop: 4, color: '#b91c1c' }}>
+                💡 <strong>Khuyến cáo Dược lâm sàng:</strong> Gliclazid kích thích tế bào beta tụy bài tiết insulin không phụ thuộc vào nồng độ glucose trong máu. Sử dụng khi đường huyết đã thấp có nguy cơ cực cao gây <strong>hôn mê hạ đường huyết cấp tính và tổn thương thần kinh</strong>. Khuyến cáo <strong>tạm hoãn/ngưng Gliclazid</strong>, cho bệnh nhân uống ngay 15–20g đường nhanh (nước đường/nước ngọt) và kiểm tra lại glucose máu sau 15–30 phút.
+              </div>
+              <div style={{ marginTop: 8 }}>
+                <Button
+                  size="small"
+                  type="primary"
+                  danger
+                  onClick={() => onNavigate('orders')}
+                  style={{ borderRadius: 6 }}
+                >
+                  Chuyển sang tab Kê đơn để tạm hoãn / ngưng y lệnh Gliclazid →
+                </Button>
+              </div>
+            </div>
+          }
+          style={{ borderRadius: 10, border: '1px solid #fca5a5', background: '#fef2f2' }}
+        />
+      )}
+
+      {hasNoDiabetesWarning && (
+        <Alert
+          type="warning"
+          showIcon
+          icon={<ExclamationCircleFilled style={{ fontSize: 20, color: '#d97706' }} />}
+          message={<strong style={{ fontSize: 14 }}>⚠️ Cảnh báo chỉ định: Thuốc hạ đường huyết khi chưa có chẩn đoán Đái tháo đường</strong>}
+          description={
+            <div>
+              <div>
+                Đơn thuốc đang dùng thuốc hạ đường huyết nhưng hồ sơ đợt điều trị chỉ ghi nhận chẩn đoán:{' '}
+                <strong>{record.diagnoses.map((d) => d.name).join(', ') || 'Chưa ghi nhận'}</strong> (chưa có mã E11 Đái tháo đường).
+              </div>
+              <div style={{ marginTop: 4, color: '#b45309' }}>
+                💡 <strong>Khuyến cáo Dược lâm sàng:</strong> Kê thuốc hạ đường huyết cho bệnh nhân không mắc đái tháo đường là sai chỉ định nghiêm trọng và nguy hiểm tính mạng. Khuyến cáo bổ sung mã chẩn đoán ĐTĐ típ 2 (E11) vào hồ sơ nếu bệnh nhân thực sự có bệnh, hoặc ngừng y lệnh nếu kê nhầm.
+              </div>
+              <div style={{ marginTop: 8 }}>
+                <Button
+                  size="small"
+                  type="primary"
+                  onClick={() => onNavigate('history')}
+                  style={{ borderRadius: 6, background: '#d97706', borderColor: '#d97706' }}
+                >
+                  Chuyển sang tab Chẩn đoán để cập nhật mã E11 →
+                </Button>
+              </div>
+            </div>
+          }
+          style={{ borderRadius: 10, border: '1px solid #fde68a', background: '#fffbeb' }}
+        />
+      )}
+
       {hasAmloEdemaSuspected && (
         <Alert
           type="error"
@@ -472,9 +567,20 @@ export function ClinicalOverview({
               locale={{ emptyText: 'Chưa có ghi nhận diễn biến trong đợt' }}
               renderItem={(note) => {
                 const lower = note.body.toLowerCase()
-                const noteHasEdema = lower.includes('phù') || lower.includes('sưng chân') || lower.includes('edema')
-                const noteHasCough = lower.includes('ho khan') || lower.includes('ho kéo dài')
-                const noteHasMyo = lower.includes('đau cơ') || lower.includes('mỏi cơ')
+                const noteHasResolvedEdema = EDEMA_RESOLVED_KEYWORDS.some(kw => lower.includes(kw))
+                let cleanedEdema = lower
+                for (const kw of EDEMA_RESOLVED_KEYWORDS) cleanedEdema = cleanedEdema.replaceAll(kw, ' ')
+                const noteHasEdema = EDEMA_ACTIVE_KEYWORDS.some(kw => cleanedEdema.includes(kw))
+
+                const noteHasResolvedCough = COUGH_RESOLVED_KEYWORDS.some(kw => lower.includes(kw))
+                let cleanedCough = lower
+                for (const kw of COUGH_RESOLVED_KEYWORDS) cleanedCough = cleanedCough.replaceAll(kw, ' ')
+                const noteHasCough = COUGH_ACTIVE_KEYWORDS.some(kw => cleanedCough.includes(kw))
+
+                const noteHasResolvedMyo = MYALGIA_RESOLVED_KEYWORDS.some(kw => lower.includes(kw))
+                let cleanedMyo = lower
+                for (const kw of MYALGIA_RESOLVED_KEYWORDS) cleanedMyo = cleanedMyo.replaceAll(kw, ' ')
+                const noteHasMyo = MYALGIA_ACTIVE_KEYWORDS.some(kw => cleanedMyo.includes(kw))
 
                 return (
                   <List.Item style={{ padding: '10px 0' }}>
@@ -489,9 +595,19 @@ export function ClinicalOverview({
                               🚨 Phát hiện dấu hiệu Phù
                             </Tag>
                           )}
+                          {!noteHasEdema && noteHasResolvedEdema && (
+                            <Tag color="success" style={{ fontSize: 11 }}>
+                              ✅ Đã ghi nhận hết phù
+                            </Tag>
+                          )}
                           {noteHasCough && (
                             <Tag color="warning" style={{ fontSize: 11 }}>
                               ⚠️ Phát hiện dấu hiệu Ho khan
+                            </Tag>
+                          )}
+                          {!noteHasCough && noteHasResolvedCough && (
+                            <Tag color="success" style={{ fontSize: 11 }}>
+                              ✅ Đã ghi nhận hết ho
                             </Tag>
                           )}
                           {noteHasMyo && (

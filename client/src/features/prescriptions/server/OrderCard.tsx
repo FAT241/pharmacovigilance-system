@@ -20,6 +20,7 @@ import {
   EditOutlined,
   ExclamationCircleOutlined,
   SafetyCertificateOutlined,
+  SlidersOutlined,
   StopOutlined,
   SwapOutlined,
   WarningOutlined,
@@ -30,6 +31,7 @@ export function OrderCard({
   version,
   editable,
   busy,
+  currentDoctorId,
   onEdit,
   onCheck,
   onConfirm,
@@ -42,6 +44,7 @@ export function OrderCard({
   version: number
   editable: boolean
   busy: boolean
+  currentDoctorId?: string
   onEdit: (editor: OrderEditor) => void
   onStop: (reason: string) => Promise<void>
   onExplain: (action: string, body: object) => Promise<void>
@@ -57,7 +60,8 @@ export function OrderCard({
 
   const latest = row.checks[0]
   const draft = row.status === 'DRAFT'
-  const current = latest && latest.encounterVersion === version
+  const isDoctorMismatch = Boolean(currentDoctorId && latest?.requestedBy && latest.requestedBy !== currentDoctorId)
+  const current = latest && latest.encounterVersion === version && !isDoctorMismatch
   const needsReason = latest?.status === 'HAS_ALERT' || latest?.status === 'INSUFFICIENT_DATA'
   const status = { DRAFT: 'Nháp', ACTIVE: 'Đang hiệu lực', ENDED: 'Đã kết thúc', REPLACED: 'Đã thay thế' }[row.status]
 
@@ -141,7 +145,9 @@ export function OrderCard({
                   ))}
                 {!current && (
                   <div style={{ marginTop: 6, color: '#d97706', fontStyle: 'italic' }}>
-                    ⚠️ Hồ sơ lâm sàng đã thay đổi sau lần kiểm tra này. Vui lòng bấm Kiểm tra lại!
+                    {isDoctorMismatch
+                      ? '⚠️ Y lệnh này được kiểm tra an toàn bởi bác sĩ khác trước đó. Bác sĩ tiếp nhận vui lòng bấm "Kiểm tra lại" để ký nhận kết quả an toàn mới!'
+                      : '⚠️ Hồ sơ lâm sàng đã thay đổi sau lần kiểm tra này. Vui lòng bấm Kiểm tra lại!'}
                   </div>
                 )}
               </div>
@@ -222,8 +228,19 @@ export function OrderCard({
         {/* Doctor Actions on ACTIVE Order */}
         {editable && row.status === 'ACTIVE' && (
           <Space wrap>
-            <Button disabled={busy} icon={<SwapOutlined />} onClick={() => onEdit({ kind: 'REPLACE', item: row })}>
-              Thay thế y lệnh (Đổi liều/lịch)
+            <Button
+              disabled={busy}
+              icon={<SlidersOutlined />}
+              onClick={() => onEdit({ kind: 'REPLACE', item: row, mode: 'ADJUST_DOSE' })}
+            >
+              Điều chỉnh / Giảm liều
+            </Button>
+            <Button
+              disabled={busy}
+              icon={<SwapOutlined />}
+              onClick={() => onEdit({ kind: 'REPLACE', item: row, mode: 'REPLACE_DRUG' })}
+            >
+              Thay thế thuốc khác
             </Button>
             <Button
               danger

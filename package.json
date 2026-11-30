@@ -10,6 +10,7 @@
     "start": "node --env-file=.env scripts/start-desktop.cjs",
     "dev": "concurrently -k \"npm:dev:server\" \"npm:dev:desktop\"",
     "dev:server": "npm run dev -w @dacs4/server",
+    "server:start": "npm run dev:server",
     "dev:desktop": "npm run dev -w @dacs4/client",
     "desktop": "npm run desktop -w @dacs4/client --",
     "package:client": "node scripts/package-client.cjs",

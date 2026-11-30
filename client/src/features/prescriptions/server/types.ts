@@ -4,7 +4,7 @@ export const statusText: Record<CheckStatus, string> = {
   INSUFFICIENT_DATA: 'Thiếu dữ liệu', ERROR: 'Lỗi kiểm tra',
 }
 export type Checked = {
-  id: string; status: CheckStatus; encounterVersion: number; checkedAt: string; confirmedAt: string | null; overrideReason: string | null
+  id: string; status: CheckStatus; encounterVersion: number; checkedAt: string; confirmedAt: string | null; overrideReason: string | null; requestedBy?: string
   results: { ruleCode: string; ruleVersion: number; outcome: 'MATCHED' | 'NOT_MATCHED' | 'INSUFFICIENT_DATA' | 'ERROR'; message: string;
     evidence: Record<string, unknown>; missingFields: string[] }[]
 }
@@ -18,4 +18,4 @@ export type Order = {
   startedAt: string | null; endedAt: string | null
 }
 export type OrderInput = { slots?: string[];  medicationId: string; dose: number; timesPerDay: number; route: string; durationDays?: number | null }
-export type OrderEditor = { kind: 'NEW' } | { kind: 'EDIT' | 'REPLACE'; item: Order }
+export type OrderEditor = { kind: 'NEW' } | { kind: 'EDIT'; item: Order } | { kind: 'REPLACE'; item: Order; mode?: 'ADJUST_DOSE' | 'REPLACE_DRUG' }

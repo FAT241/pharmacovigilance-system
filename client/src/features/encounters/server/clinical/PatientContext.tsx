@@ -1,6 +1,17 @@
 import { Alert, Card, Tag } from 'antd'
 import { ExclamationCircleFilled } from '@ant-design/icons'
 import type { ClinicalRecord } from './types'
+import {
+  evaluateSymptomStatus,
+  EDEMA_ACTIVE_KEYWORDS,
+  EDEMA_RESOLVED_KEYWORDS,
+  COUGH_ACTIVE_KEYWORDS,
+  COUGH_RESOLVED_KEYWORDS,
+  MYALGIA_ACTIVE_KEYWORDS,
+  MYALGIA_RESOLVED_KEYWORDS,
+  HYPO_ACTIVE_KEYWORDS,
+  HYPO_RESOLVED_KEYWORDS,
+} from './symptom-evaluator'
 
 export const allergyText = {
   UNKNOWN: 'Chưa xác minh',
@@ -27,10 +38,33 @@ export function PatientContext({ record }: { record: ClinicalRecord }) {
     const n = o.medication.name.toLowerCase()
     return n.includes('atorvastatin') || n.includes('lipitor')
   })
+  const isTakingGliclazide = active.some((o) => {
+    const n = o.medication.name.toLowerCase()
+    return n.includes('gliclazid') || n.includes('diamicron')
+  })
+  const isTakingAntidiabetic = active.some((o) => {
+    const n = o.medication.name.toLowerCase()
+    return n.includes('gliclazid') || n.includes('diamicron') || n.includes('metformin') || n.includes('glucophage') || n.includes('insulin')
+  })
 
-  const hasEdema = allNotesText.includes('phù') || allNotesText.includes('sưng chân') || allNotesText.includes('edema')
-  const hasCough = allNotesText.includes('ho khan') || allNotesText.includes('ho kéo dài')
-  const hasMyalgia = allNotesText.includes('đau cơ') || allNotesText.includes('mỏi cơ') || allNotesText.includes('tiêu cơ')
+  const latestGlucoseObs = (record.observations || []).find(
+    (o) => o.kind === 'GLUCOSE' || o.kind.toLowerCase().includes('đường huyết') || o.kind.toLowerCase().includes('glucose')
+  )
+  const glucoseVal = latestGlucoseObs ? Number(latestGlucoseObs.value) : null
+  const isLowGlucose = glucoseVal !== null && glucoseVal <= 3.9
+  const hasHypoNotes = evaluateSymptomStatus(record.progressNotes, HYPO_ACTIVE_KEYWORDS, HYPO_RESOLVED_KEYWORDS)
+  const hasGliclazideHypo = isTakingGliclazide && (isLowGlucose || hasHypoNotes)
+
+  const hasDiabetesDiagnosis = (record.diagnoses || []).some(
+    (d) => d.code.startsWith('E10') || d.code.startsWith('E11') || d.code.startsWith('E14') || d.name.toLowerCase().includes('đái tháo đường')
+  ) || (record.patient.conditions || []).some(
+    (c) => c.code.startsWith('E10') || c.code.startsWith('E11') || c.code.startsWith('E14') || c.name.toLowerCase().includes('đái tháo đường')
+  )
+  const hasNoDiabetesWarning = isTakingAntidiabetic && !hasDiabetesDiagnosis
+
+  const hasEdema = evaluateSymptomStatus(record.progressNotes, EDEMA_ACTIVE_KEYWORDS, EDEMA_RESOLVED_KEYWORDS)
+  const hasCough = evaluateSymptomStatus(record.progressNotes, COUGH_ACTIVE_KEYWORDS, COUGH_RESOLVED_KEYWORDS)
+  const hasMyalgia = evaluateSymptomStatus(record.progressNotes, MYALGIA_ACTIVE_KEYWORDS, MYALGIA_RESOLVED_KEYWORDS)
 
   const initialWeight = record.weights.length > 0 ? Number(record.weights[record.weights.length - 1].kilograms) : null
   const currentWeight = record.weights.length > 0 ? Number(record.weights[0].kilograms) : null
@@ -87,8 +121,44 @@ export function PatientContext({ record }: { record: ClinicalRecord }) {
       </dl>
 
       {/* Cảnh báo Dược cảnh giác phát hiện tức thời */}
-      {(hasAmloEdema || hasAceiCough || hasStatinMyo) && (
+      {(hasAmloEdema || hasAceiCough || hasStatinMyo || hasGliclazideHypo || hasNoDiabetesWarning) && (
         <div style={{ marginTop: 12 }}>
+          {hasGliclazideHypo && (
+            <Alert
+              type="error"
+              showIcon
+              icon={<ExclamationCircleFilled style={{ color: '#dc2626' }} />}
+              message={<strong style={{ fontSize: 13 }}>🚨 Dược cảnh giác: Nguy cơ Hạ đường huyết nặng do Gliclazid (Diamicron)</strong>}
+              description={
+                <div style={{ fontSize: 12.5 }}>
+                  {isLowGlucose && (
+                    <div>• Glucose máu đo gần nhất: <strong>{glucoseVal} mmol/L</strong> (≤ 3.9 mmol/L - Ngưỡng hạ đường huyết cấp độ 1).</div>
+                  )}
+                  {hasHypoNotes && <div>• Ghi nhận triệu chứng tụt đường huyết / vã mồ hôi / run tay trong diễn biến bệnh.</div>}
+                  <div style={{ marginTop: 4, color: '#b91c1c', fontWeight: 600 }}>
+                    👉 Khuyến cáo bác sĩ: Gliclazid kích thích bài tiết insulin không phụ thuộc mức glucose máu. Nguy cơ cao hôn mê hạ đường huyết! Cần tạm hoãn/ngưng Gliclazid, xử trí bù 15-20g carbohydrate nhanh (uống nước đường) và kiểm tra lại glucose máu sau 15–30 phút.
+                  </div>
+                </div>
+              }
+              style={{ borderRadius: 8, marginBottom: 8, background: '#fef2f2', border: '1px solid #fecaca' }}
+            />
+          )}
+
+          {hasNoDiabetesWarning && (
+            <Alert
+              type="warning"
+              showIcon
+              icon={<ExclamationCircleFilled style={{ color: '#d97706' }} />}
+              message={<strong style={{ fontSize: 13 }}>⚠️ Cảnh báo chỉ định: Dùng thuốc hạ đường huyết khi chưa có chẩn đoán ĐTĐ</strong>}
+              description={
+                <div style={{ fontSize: 12.5, color: '#b45309' }}>
+                  Y lệnh có thuốc hạ đường huyết nhưng hồ sơ chỉ ghi nhận chẩn đoán: <em>{record.diagnoses.map(d => d.name).join(', ') || 'Chưa ghi nhận'}</em>. Khuyến cáo bổ sung mã chẩn đoán Đái tháo đường (E11) hoặc rà soát lại chỉ định kê đơn.
+                </div>
+              }
+              style={{ borderRadius: 8, marginBottom: 8, background: '#fffbeb', border: '1px solid #fde68a' }}
+            />
+          )}
+
           {hasAmloEdema && (
             <Alert
               type="error"

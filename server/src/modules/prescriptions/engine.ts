@@ -82,6 +82,31 @@ function evaluate(rule: CheckContext['rules'][number], ctx: CheckContext) {
       return total.gt(new Prisma.Decimal(ctx.kilograms).mul(config.mgPerKgDay))
         ? result('MATCHED', 'Tổng liều vượt ngưỡng của luật thí điểm.', evidence) : result('NOT_MATCHED', 'Trong ngưỡng luật thí điểm.', evidence)
     }
+    case 'LAB_LIMIT': {
+      const targets = ctx.orders.filter(i => has(i, config.ingredient))
+      if (!targets.length) return clear()
+      if (config.testKind === 'GLUCOSE') {
+        if (ctx.glucose === null) return missing('Chưa có chỉ số đường huyết (Glucose) gần nhất.', 'glucose')
+        if (config.minVal !== undefined && ctx.glucose <= config.minVal) {
+          return result('MATCHED', `Glucose máu đo gần nhất (${ctx.glucose} mmol/L) ≤ ${config.minVal} mmol/L (nguy cơ hạ đường huyết nguy hiểm). Thuốc nhóm Sulfonylurea (${config.ingredient}) kích thích bài tiết insulin không phụ thuộc mức đường huyết, nguy cơ cao gây hôn mê hạ đường huyết. Khuyến cáo hoãn/ngưng dùng và bù glucose kịp thời.`, {
+            testKind: 'GLUCOSE', glucose: ctx.glucose, minVal: config.minVal, ingredient: config.ingredient,
+          })
+        }
+      }
+      return clear()
+    }
+    case 'INDICATION_REQUIRED': {
+      const targets = ctx.orders.filter(i => i.groups.includes(config.group))
+      if (!targets.length) return clear()
+      if (!ctx.diagnoses.length) return missing('Chưa ghi chẩn đoán cho đợt điều trị.', 'diagnoses')
+      const hasDisease = ctx.diagnoses.some(d => d === config.requiredDisease || d.startsWith(config.requiredDisease))
+      if (!hasDisease) {
+        return result('MATCHED', `Thuốc thuộc nhóm “${config.group}” yêu cầu chẩn đoán bệnh ${config.requiredDisease} (Đái tháo đường). Hồ sơ đợt điều trị hiện tại chưa có chẩn đoán phù hợp.`, {
+          group: config.group, requiredDisease: config.requiredDisease, diagnoses: ctx.diagnoses,
+        })
+      }
+      return clear()
+    }
   }
 }
 export function runChecks(ctx: CheckContext) {

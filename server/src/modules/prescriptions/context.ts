@@ -12,6 +12,8 @@ export async function readContext(tx: Prisma.TransactionClient, encounterId: str
     patient: { select: { conditions: { orderBy: { code: 'asc' } } } },
     allergyStatus: true, allergens: { orderBy: { code: 'asc' } }, diagnoses: { orderBy: { code: 'asc' } },
     weights: { orderBy: [{ measuredAt: 'desc' }, { id: 'asc' }], take: 1 },
+    observations: { orderBy: [{ measuredAt: 'desc' }, { id: 'asc' }] },
+    progressNotes: { orderBy: [{ recordedAt: 'desc' }, { id: 'asc' }] },
     reconciliation: { where: { decision: 'PENDING' }, select: { id: true }, orderBy: { id: 'asc' } },
     orders: { where: itemId ? { OR: [{ id: itemId }, effectiveAt(new Date())] } : effectiveAt(new Date()), orderBy: { id: 'asc' }, include: {
       medication: { include: { groups: { orderBy: { code: 'asc' } }, allergens: { orderBy: { code: 'asc' } }, activeIngredients: {
@@ -40,11 +42,18 @@ export async function readContext(tx: Prisma.TransactionClient, encounterId: str
   })
   const rules = await tx.alertRule.findMany({ where: { active: true }, include: { scopes: { orderBy: { diseaseCode: 'asc' } } }, orderBy: { code: 'asc' } })
   if (!rules.length) throw new HttpError(503, 'Chưa có luật kiểm tra đang hoạt động.')
+  const latestGlucose = encounter.observations?.find(o => o.kind === 'GLUCOSE')
+  const glucose = latestGlucose ? Number(latestGlucose.value) : null
+  const notesText = (encounter.progressNotes || []).map(p => p.body.toLowerCase()).join(' ')
+  const latestWeightObs = encounter.observations?.find(o => o.kind === 'WEIGHT')
+  const kilograms = latestWeightObs ? latestWeightObs.value.toString() : (encounter.weights[0]?.kilograms.toString() ?? null)
   return {
     itemId, replacesItemId: candidate?.replacesItemId ?? null, orders, rules,
     pending: encounter.reconciliation.map(r => r.id), allergyStatus: encounter.allergyStatus,
     allergens: encounter.allergens.map(a => a.code), diagnoses: [...new Set([...encounter.diagnoses, ...encounter.patient.conditions].map(d => d.code))].sort(),
-    kilograms: encounter.weights[0]?.kilograms.toString() ?? null,
+    kilograms,
+    glucose,
+    notesText,
   }
 }
 export type CheckContext = Awaited<ReturnType<typeof readContext>>

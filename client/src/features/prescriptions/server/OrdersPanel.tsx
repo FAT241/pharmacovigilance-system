@@ -10,8 +10,8 @@ import { OrderForm } from './OrderForm'
 import { OrderCard } from './OrderCard'
 import type { OrderEditor, OrderInput } from './types'
 
-export function OrdersPanel({ path, token, data, editable, onUpdate, onExpired }: {
-  path: string; token: string; data: ClinicalData; editable: boolean; onUpdate: (data: ClinicalData) => void; onExpired: () => void
+export function OrdersPanel({ path, token, data, editable, doctorId, onUpdate, onExpired }: {
+  path: string; token: string; data: ClinicalData; editable: boolean; doctorId?: string; onUpdate: (data: ClinicalData) => void; onExpired: () => void
 }) {
   const [editor, setEditor] = useState<OrderEditor>()
   const [error, setError] = useState('')
@@ -51,7 +51,8 @@ export function OrdersPanel({ path, token, data, editable, onUpdate, onExpired }
   const row = filtered.find(o => o.id === selected) ?? filtered.find(o => o.status === 'DRAFT') ?? filtered[0]
   async function confirm(itemId: string, checkId: string, reason: string) {
     try {
-      const idempotencyKey = await confirmationKey(data.record.doctorId, itemId, checkId, reason)
+      const currentDoctorId = doctorId || data.record.doctorId
+      const idempotencyKey = await confirmationKey(currentDoctorId, itemId, checkId, reason)
       await send('/' + itemId + '/confirm', 'POST', { checkId, reason, idempotencyKey })
     } catch {
       setError('Không thể lưu khóa xác nhận trong phiên. Vui lòng mở lại ứng dụng rồi thử lại.')
@@ -76,7 +77,7 @@ export function OrdersPanel({ path, token, data, editable, onUpdate, onExpired }
       onClick={() => { setSelected(o.id); setEditor(undefined) }} disabled={busy}>
       <strong>{o.medication.name}</strong><span>{o.medication.strength} · {labels[o.status]}</span></button>)}</div>
     </section><section aria-label="Kiểm tra và xác nhận"><Typography.Title level={5}>Kiểm tra và xác nhận</Typography.Title>
-    {row ? <OrderCard key={row.id + (row.checks[0]?.id ?? '')} row={row} version={version} editable={editable} busy={busy}
+    {row ? <OrderCard key={row.id + (row.checks[0]?.id ?? '')} row={row} version={version} editable={editable} busy={busy} currentDoctorId={doctorId || data.record.doctorId}
       onEdit={edit => { setSelected(row.id); setEditor(edit) }} onCheck={() => send('/' + row.id + '/check', 'POST', { version })}
       onStop={reason => send('/' + row.id + '/stop', 'POST', { reason, version })}
       onExplain={(action, body) => send('/' + row.id + '/explanation/' + action, 'POST', body)}

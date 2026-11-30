@@ -10,7 +10,7 @@ export const clinicalSelect = {
     explanation: { select: { status: true, draft: true, approvedText: true, source: true, excerpt: true, failure: true, revision: true, updatedAt: true } },
     medication: { select: { name: true, code: true, strength: true } },
     checks: { orderBy: [{ encounterVersion: 'desc' }, { checkedAt: 'desc' }, { id: 'desc' }], select: {
-      id: true, encounterVersion: true, checkedAt: true, status: true, confirmedAt: true, overrideReason: true,
+      id: true, encounterVersion: true, checkedAt: true, status: true, confirmedAt: true, overrideReason: true, requestedBy: true,
       results: { orderBy: { ruleCode: 'asc' }, select: { ruleCode: true, ruleVersion: true, outcome: true, message: true,
         evidence: true, missingFields: true } },
     } },
@@ -84,9 +84,21 @@ export async function updateClinical(where: { patientId: string; id: string }, d
         }
       }
     } else if (change.action === 'DELETE_OBSERVATION') {
-      await tx.observation.deleteMany({
+      const obs = await tx.observation.findFirst({
         where: { id: change.observationId, encounterId: where.id },
       })
+      if (obs) {
+        if (obs.kind === 'WEIGHT') {
+          await tx.weightObservation.deleteMany({
+            where: {
+              encounterId: where.id,
+              kilograms: obs.value,
+              measuredAt: obs.measuredAt,
+            },
+          })
+        }
+        await tx.observation.delete({ where: { id: obs.id } })
+      }
     } else if (change.action === 'PROGRESS_NOTE') {
       await tx.progressNote.create({ data: { encounterId: where.id, body: change.body } })
     } else if (change.action === 'PUBLISH') {

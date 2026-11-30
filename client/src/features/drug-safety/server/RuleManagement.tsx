@@ -166,6 +166,10 @@ export function RuleManagement({ token, onExpired }: { token: string; onExpired:
       mgPerKgDay: cond.mgPerKgDay || undefined,
       disease: cond.disease || undefined,
       group: cond.group || undefined,
+      testKind: cond.testKind || 'GLUCOSE',
+      minVal: cond.minVal !== undefined ? cond.minVal : undefined,
+      maxVal: cond.maxVal !== undefined ? cond.maxVal : undefined,
+      requiredDisease: cond.requiredDisease || undefined,
       editReason: '',
     })
     setEditorOpen(true)
@@ -186,6 +190,14 @@ export function RuleManagement({ token, onExpired }: { token: string; onExpired:
       } else if (values.conditionType === 'DISEASE_GROUP') {
         condition.disease = values.disease
         condition.group = values.group
+      } else if (values.conditionType === 'LAB_LIMIT') {
+        condition.testKind = values.testKind
+        condition.ingredient = values.ingredient
+        if (values.minVal !== undefined && values.minVal !== null) condition.minVal = Number(values.minVal)
+        if (values.maxVal !== undefined && values.maxVal !== null) condition.maxVal = Number(values.maxVal)
+      } else if (values.conditionType === 'INDICATION_REQUIRED') {
+        condition.group = values.group
+        condition.requiredDisease = values.requiredDisease
       }
 
       if (editingRule) {
@@ -467,6 +479,8 @@ export function RuleManagement({ token, onExpired }: { token: string; onExpired:
                 { value: 'INGREDIENT_PAIR', label: 'Tương tác cặp hoạt chất dùng đồng thời (Drug-Drug Interaction)' },
                 { value: 'WEIGHT_LIMIT', label: 'Giới hạn liều theo cân nặng bệnh nhân (Weight-based Dosing Limit)' },
                 { value: 'DISEASE_GROUP', label: 'Chống chỉ định Bệnh lý - Nhóm thuốc (Disease-Drug Contraindication)' },
+                { value: 'LAB_LIMIT', label: 'Giới hạn chỉ số cận lâm sàng / sinh hiệu (Lab-based Safety Limit)' },
+                { value: 'INDICATION_REQUIRED', label: 'Kiểm tra chỉ định chẩn đoán bắt buộc (Required Disease Indication)' },
                 { value: 'DUPLICATE', label: 'Trùng lặp hoạt chất / Trùng nhóm thuốc' },
                 { value: 'ALLERGY', label: 'Kiểm tra tiền sử dị ứng thuốc' },
                 { value: 'RECONCILE', label: 'Đối chiếu thuốc bệnh nhân dùng tại nhà' },
@@ -558,6 +572,76 @@ export function RuleManagement({ token, onExpired }: { token: string; onExpired:
                   placeholder="Chọn nhóm thuốc"
                   filterOption={(input, opt) => (opt?.label as string || '').toLowerCase().includes(input.toLowerCase())}
                   options={metadata.groups.map(g => ({ value: g.code, label: `${g.name} (${g.code})` }))}
+                />
+              </Form.Item>
+            </Space>
+          )}
+
+          {conditionType === 'LAB_LIMIT' && (
+            <Space direction="horizontal" style={{ width: '100%' }} size="middle">
+              <Form.Item
+                name="testKind"
+                label="Chỉ số xét nghiệm"
+                rules={[{ required: true, message: 'Chọn chỉ số' }]}
+                style={{ width: 180 }}
+              >
+                <Select
+                  options={[
+                    { value: 'GLUCOSE', label: 'Glucose máu (mmol/L)' },
+                    { value: 'CREATININE', label: 'Creatinine (µmol/L)' },
+                    { value: 'EGFR', label: 'eGFR (mL/phút)' },
+                  ]}
+                />
+              </Form.Item>
+              <Form.Item
+                name="ingredient"
+                label="Hoạt chất thuốc cần kiểm tra"
+                rules={[{ required: true, message: 'Chọn hoạt chất' }]}
+                style={{ flex: 1 }}
+              >
+                <Select
+                  showSearch
+                  placeholder="Chọn hoạt chất"
+                  filterOption={(input, opt) => (opt?.label as string || '').toLowerCase().includes(input.toLowerCase())}
+                  options={metadata.ingredients.map(i => ({ value: i.nameKey, label: `${i.name} (${i.nameKey})` }))}
+                />
+              </Form.Item>
+              <Form.Item
+                name="minVal"
+                label="Ngưỡng dưới (≤)"
+                style={{ width: 130 }}
+              >
+                <InputNumber step={0.1} style={{ width: '100%' }} placeholder="VD: 3.9" />
+              </Form.Item>
+            </Space>
+          )}
+
+          {conditionType === 'INDICATION_REQUIRED' && (
+            <Space direction="horizontal" style={{ width: '100%' }} size="middle">
+              <Form.Item
+                name="group"
+                label="Nhóm thuốc điều trị"
+                rules={[{ required: true, message: 'Chọn nhóm thuốc' }]}
+                style={{ flex: 1 }}
+              >
+                <Select
+                  showSearch
+                  placeholder="Chọn nhóm thuốc"
+                  filterOption={(input, opt) => (opt?.label as string || '').toLowerCase().includes(input.toLowerCase())}
+                  options={metadata.groups.map(g => ({ value: g.code, label: `${g.name} (${g.code})` }))}
+                />
+              </Form.Item>
+              <Form.Item
+                name="requiredDisease"
+                label="Bệnh lý bắt buộc (ICD-10)"
+                rules={[{ required: true, message: 'Chọn bệnh lý bắt buộc' }]}
+                style={{ flex: 1 }}
+              >
+                <Select
+                  showSearch
+                  placeholder="Chọn bệnh lý"
+                  filterOption={(input, opt) => (opt?.label as string || '').toLowerCase().includes(input.toLowerCase())}
+                  options={metadata.diseases.map(d => ({ value: d.code, label: `${d.name} (${d.code})` }))}
                 />
               </Form.Item>
             </Space>

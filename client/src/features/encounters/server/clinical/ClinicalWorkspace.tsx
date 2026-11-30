@@ -33,6 +33,18 @@ import {
   ExclamationCircleFilled,
 } from '@ant-design/icons'
 import { ApiError, requestApi } from '../../../server-workspace/api'
+import { statusText } from '../../../prescriptions/server/types'
+import {
+  evaluateSymptomStatus,
+  EDEMA_ACTIVE_KEYWORDS,
+  EDEMA_RESOLVED_KEYWORDS,
+  COUGH_ACTIVE_KEYWORDS,
+  COUGH_RESOLVED_KEYWORDS,
+  MYALGIA_ACTIVE_KEYWORDS,
+  MYALGIA_RESOLVED_KEYWORDS,
+  HYPO_ACTIVE_KEYWORDS,
+  HYPO_RESOLVED_KEYWORDS,
+} from './symptom-evaluator'
 import { ClinicalOverview } from './ClinicalOverview'
 import { Measurements } from './Measurements'
 import { Publication } from './Publication'
@@ -167,11 +179,32 @@ export function ClinicalWorkspace({
     const n = o.medication.name.toLowerCase()
     return n.includes('atorvastatin') || n.includes('lipitor')
   })
+  const isTakingGliclazide = activeOrders.some((o) => {
+    const n = o.medication.name.toLowerCase()
+    return n.includes('gliclazid') || n.includes('diamicron')
+  })
+  const isTakingAntidiabetic = activeOrders.some((o) => {
+    const n = o.medication.name.toLowerCase()
+    return n.includes('gliclazid') || n.includes('diamicron') || n.includes('metformin') || n.includes('glucophage') || n.includes('insulin')
+  })
 
-  const allNotesText = (record?.progressNotes || []).map((p) => p.body.toLowerCase()).join(' ')
-  const hasEdema = allNotesText.includes('phù') || allNotesText.includes('sưng chân') || allNotesText.includes('edema')
-  const hasCough = allNotesText.includes('ho khan') || allNotesText.includes('ho kéo dài')
-  const hasMyalgia = allNotesText.includes('đau cơ') || allNotesText.includes('mỏi cơ')
+  const hasEdema = evaluateSymptomStatus(record?.progressNotes, EDEMA_ACTIVE_KEYWORDS, EDEMA_RESOLVED_KEYWORDS)
+  const hasCough = evaluateSymptomStatus(record?.progressNotes, COUGH_ACTIVE_KEYWORDS, COUGH_RESOLVED_KEYWORDS)
+  const hasMyalgia = evaluateSymptomStatus(record?.progressNotes, MYALGIA_ACTIVE_KEYWORDS, MYALGIA_RESOLVED_KEYWORDS)
+  const hasHypo = evaluateSymptomStatus(record?.progressNotes, HYPO_ACTIVE_KEYWORDS, HYPO_RESOLVED_KEYWORDS)
+
+  const latestGlucoseObs = (record?.observations || []).find((o) => o.kind === 'GLUCOSE' || o.kind.toLowerCase().includes('đường huyết') || o.kind.toLowerCase().includes('glucose'))
+  const glucoseVal = latestGlucoseObs ? Number(latestGlucoseObs.value) : null
+  const isLowGlucose = glucoseVal !== null && glucoseVal <= 3.9
+
+  const hasDiabetesDiagnosis = (record?.diagnoses || []).some(
+    (d) => d.code.startsWith('E10') || d.code.startsWith('E11') || d.code.startsWith('E14') || d.name.toLowerCase().includes('đái tháo đường')
+  ) || (record?.patient.conditions || []).some(
+    (c) => c.code.startsWith('E10') || c.code.startsWith('E11') || c.code.startsWith('E14') || c.name.toLowerCase().includes('đái tháo đường')
+  )
+
+  const hasGliclazideHypo = isTakingGliclazide && (isLowGlucose || hasHypo)
+  const hasNoDiabetesWarning = isTakingAntidiabetic && !hasDiabetesDiagnosis
 
   const initialWeight = record && record.weights.length > 0 ? Number(record.weights[record.weights.length - 1].kilograms) : null
   const currentWeight = record && record.weights.length > 0 ? Number(record.weights[0].kilograms) : null
@@ -183,9 +216,9 @@ export function ClinicalWorkspace({
   const hasStatinMyo = isTakingStatin && hasMyalgia
 
   return (
-    <div className="clinical-workspace-root page-entrance" style={{ display: 'grid', gap: 16 }}>
+    <div className="clinical-workspace-root page-entrance" style={{ display: 'grid', gap: 16, minWidth: 0, maxWidth: '100%', width: '100%' }}>
       {/* Top Header: Breadcrumbs & Quick Back */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, minWidth: 0, width: '100%' }}>
         <Breadcrumb
           items={[
             {
@@ -321,6 +354,26 @@ export function ClinicalWorkspace({
             {/* Clinical Alerts / Allergies / Diagnoses Tags */}
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                {hasGliclazideHypo && (
+                  <Tag
+                    color="error"
+                    icon={<ExclamationCircleFilled />}
+                    style={{ fontWeight: 600, cursor: 'pointer', border: '1px solid #f87171' }}
+                    onClick={() => setTab('summary')}
+                  >
+                    🚨 Nguy cơ ADR: Tụt đường huyết (Gliclazid){glucoseVal !== null ? ` (${glucoseVal} mmol/L)` : ''}
+                  </Tag>
+                )}
+                {hasNoDiabetesWarning && (
+                  <Tag
+                    color="warning"
+                    icon={<ExclamationCircleFilled />}
+                    style={{ fontWeight: 600, cursor: 'pointer', border: '1px solid #fde68a' }}
+                    onClick={() => setTab('summary')}
+                  >
+                    ⚠️ Chưa có CĐ ĐTĐ (Kê thuốc hạ ĐH)
+                  </Tag>
+                )}
                 {hasAmloEdema && (
                   <Tag
                     color="error"
@@ -383,7 +436,7 @@ export function ClinicalWorkspace({
 
       {/* Main Tabs Workspace */}
       {data ? (
-        <Card bordered={false} style={{ borderRadius: 12, boxShadow: '0 4px 14px rgba(15,23,42,0.03)' }}>
+        <Card bordered={false} style={{ borderRadius: 12, boxShadow: '0 4px 14px rgba(15,23,42,0.03)', minWidth: 0, maxWidth: '100%', overflow: 'hidden' }}>
           <Spin spinning={busy}>
             <Tabs
               activeKey={tab}
@@ -449,6 +502,7 @@ export function ClinicalWorkspace({
                     <OrdersPanel
                       data={data}
                       editable={editable}
+                      doctorId={doctorId}
                       path={path}
                       token={token}
                       onUpdate={setData}
@@ -506,16 +560,52 @@ export function ClinicalWorkspace({
         okButtonProps={{ danger: true }}
         onOk={handleDischarge}
         onCancel={() => setDischargeModalOpen(false)}
-        width={560}
+        width={620}
       >
         <div style={{ marginBlock: 12 }}>
           <Alert
             type="warning"
             showIcon
             message="Lưu ý khi xuất viện:"
-            description="Khi xác nhận xuất viện, đợt điều trị sẽ chính thức đóng lại và tất cả các y lệnh thuốc nội trú đang có hiệu lực sẽ tự động kết thúc."
+            description="Khi xác nhận xuất viện, đợt điều trị sẽ chính thức đóng lại và tất cả các y lệnh thuốc nội trú đang có hiệu lực dưới đây sẽ tự động kết thúc."
             style={{ marginBottom: 16 }}
           />
+
+          {data && (
+            <div style={{ background: '#f8fafc', padding: '12px 16px', borderRadius: 8, border: '1px solid #e2e8f0', marginBottom: 16, fontSize: 13 }}>
+              <div style={{ marginBottom: 6 }}>
+                <strong>Chẩn đoán đợt điều trị: </strong>
+                <span>{data.record.diagnoses.map((d) => d.code + ' · ' + d.name).join('; ') || 'Chưa ghi nhận'}</span>
+              </div>
+              <div style={{ marginBottom: 6 }}>
+                <strong>Kiểm tra an toàn gần nhất: </strong>
+                <span>
+                  {data.record.checks[0] ? (
+                    <Tag color={data.record.checks[0].status === 'NO_ALERT' ? 'success' : data.record.checks[0].status === 'ERROR' ? 'error' : 'warning'}>
+                      {statusText[data.record.checks[0].status]}
+                    </Tag>
+                  ) : (
+                    'Chưa có lần kiểm tra'
+                  )}
+                </span>
+              </div>
+              <div>
+                <strong>Danh sách y lệnh sẽ kết thúc ({activeOrders.length} thuốc):</strong>
+                {activeOrders.length > 0 ? (
+                  <ul style={{ margin: '6px 0 0 16px', padding: 0 }}>
+                    {activeOrders.map((o) => (
+                      <li key={o.id} style={{ marginBottom: 4 }}>
+                        <strong style={{ color: '#0369a1' }}>{o.medication.name}</strong> ({o.medication.strength}) — Liều: {o.dose} {o.doseUnit === 'ML' ? 'mL' : 'viên'}/lần, {o.schedule.timesPerDay} lần/ngày {o.route ? `(${o.route})` : ''}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <span style={{ color: '#64748b', fontStyle: 'italic', marginLeft: 6 }}>Không có y lệnh thuốc đang hiệu lực</span>
+                )}
+              </div>
+            </div>
+          )}
+
           <Form form={dischargeForm} layout="vertical">
             <Form.Item name="condition" label="Tình trạng người bệnh khi xuất viện">
               <Input.TextArea placeholder="Ví dụ: Huyết áp ổn định (125/80 mmHg), hết đau đầu, đường huyết kiểm soát tốt..." rows={3} maxLength={2000} />

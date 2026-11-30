@@ -366,6 +366,33 @@ async function seed() {
       },
       scopes: [],
     },
+    {
+      code: 'SU_HYPOGLYCEMIA_GLUCOSE',
+      title: 'Cảnh báo nguy cơ Hạ đường huyết nặng khi dùng Sulfonylurea (Gliclazid) lúc Glucose máu thấp (<= 3.9 mmol/L)',
+      active: true,
+      referenceSource: 'Dược thư Quốc gia Việt Nam (2022) · Hướng dẫn chẩn đoán và điều trị ĐTĐ típ 2 (Bộ Y tế)',
+      condition: {
+        type: 'LAB_LIMIT',
+        testKind: 'GLUCOSE',
+        ingredient: 'gliclazide',
+        minVal: 3.9,
+        schemaVersion: 1,
+      },
+      scopes: [],
+    },
+    {
+      code: 'ANTIDIABETIC_INDICATION',
+      title: 'Kiểm tra chỉ định: Kê thuốc hạ đường huyết nhóm Sulfonylurea chưa có chẩn đoán Đái tháo đường (E11)',
+      active: true,
+      referenceSource: 'Thông tư 23/2011/TT-BYT Hướng dẫn sử dụng thuốc trong cơ sở y tế · Hướng dẫn ĐTĐ típ 2 Bộ Y tế',
+      condition: {
+        type: 'INDICATION_REQUIRED',
+        group: 'SULFONYLUREA',
+        requiredDisease: 'E11',
+        schemaVersion: 1,
+      },
+      scopes: [],
+    },
   ]
 
   for (const r of alertRules) {

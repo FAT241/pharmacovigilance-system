@@ -41,5 +41,16 @@ export function describeRule(condition: unknown, names: Names) {
         ? `Cảnh báo khi bệnh nhân có chẩn đoán hoặc bệnh nền “${disease}” và y lệnh có thuốc thuộc nhóm “${group}”.`
         : 'Luật đối chiếu bệnh với nhóm thuốc. Danh mục còn thiếu tên bệnh hoặc tên nhóm thuốc.'
     }
+    case 'LAB_LIMIT': {
+      const ingredient = names.ingredients.get(rule.ingredient) || rule.ingredient
+      const testName = rule.testKind === 'GLUCOSE' ? 'Glucose máu' : rule.testKind
+      const limitText = rule.minVal !== undefined ? `thấp hơn hoặc bằng ${rule.minVal} mmol/L` : `vượt quá ${rule.maxVal}`
+      return `Cảnh báo khi chỉ số xét nghiệm ${testName} ${limitText} trong khi y lệnh có hoạt chất ${ingredient}.`
+    }
+    case 'INDICATION_REQUIRED': {
+      const group = names.groups.get(rule.group) || rule.group
+      const disease = names.diseases.get(rule.requiredDisease) || rule.requiredDisease
+      return `Cảnh báo khi kê thuốc thuộc nhóm “${group}” nhưng hồ sơ chưa ghi nhận chẩn đoán bệnh “${disease}”.`
+    }
   }
 }

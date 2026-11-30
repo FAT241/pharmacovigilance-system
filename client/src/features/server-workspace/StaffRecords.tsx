@@ -14,7 +14,7 @@ export function Accounts({ token, onExpired }: { token: string; onExpired: () =>
     editPath={row => row.role === 'ADMIN' ? undefined : '/accounts/' + (row.role === 'DOCTOR' ? 'doctors/' : 'patients/') + row.id}
     deletePath={row => row.role === 'ADMIN' ? undefined : '/accounts/' + row.id}
     editFields={row => row.role === 'PATIENT' ? [{ key: 'fullName', label: 'Họ và tên', required: true }] : undefined}
-    getValues={row => ({ username: row.username, fullName: row.fullName, department: row.department ?? undefined, title: row.title ?? undefined })}
+    getValues={row => ({ username: row.username, fullName: row.fullName, department: row.department ?? '', title: row.title ?? '' })}
     statusChange={row => row.role === 'ADMIN' ? undefined : {
       path: '/accounts/' + row.id + '/status', active: row.status === 'DISABLED', reasonRequired: row.status === 'ACTIVE',
     }}

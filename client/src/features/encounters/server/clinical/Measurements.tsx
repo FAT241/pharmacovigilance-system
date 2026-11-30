@@ -65,7 +65,8 @@ function getTempAlert(val: number | undefined) {
 function getGlucoseAlert(val: number | undefined) {
   if (!val) return null
   if (val >= 11.1) return { type: 'warning', text: 'Tăng đường huyết (≥11.1 mmol/L)' }
-  if (val < 3.9) return { type: 'error', text: 'Hạ đường huyết nguy hiểm (<3.9 mmol/L)' }
+  if (val < 3.0) return { type: 'error', text: 'Hạ đường huyết nguy hiểm (<3.0 mmol/L)' }
+  if (val <= 3.9) return { type: 'error', text: 'Hạ đường huyết (≤3.9 mmol/L)' }
   return null
 }
 

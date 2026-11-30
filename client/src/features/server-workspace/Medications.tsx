@@ -6,6 +6,8 @@ import { ApiError, requestApi } from './api'
 import type { MedicationRow } from './types'
 
 type Fields = Pick<MedicationRow, 'code' | 'name' | 'strength' | 'dosageForm' | 'baseUnit'> & {
+  referenceSource?: string
+  referenceText?: string
   ingredients: { name: string; amount: number }[]
   allergenCodes: string[]
   groupCodes: string[]
@@ -51,7 +53,74 @@ export function Medications({ token, onExpired, readOnly }: { token: string; onE
 
   function open(row: MedicationRow | null) {
     setEditing(row)
+    form.resetFields()
+    if (row) {
+      const activeIngs = row.activeIngredients && row.activeIngredients.length > 0
+        ? row.activeIngredients.map(item => ({ name: item.ingredient?.name ?? '', amount: Number(item.amount) }))
+        : [{ name: '', amount: undefined as unknown as number }]
+      form.setFieldsValue({
+        code: row.code,
+        name: row.name,
+        strength: row.strength,
+        dosageForm: row.dosageForm,
+        baseUnit: row.baseUnit,
+        groupCodes: (row.groups || []).map(g => g.code),
+        referenceSource: row.referenceSource ?? '',
+        referenceText: row.referenceText ?? '',
+        allergenCodes: (row.allergens || []).map(a => a.code),
+        ingredients: activeIngs,
+      })
+    } else {
+      form.setFieldsValue({
+        code: '',
+        name: '',
+        strength: '',
+        dosageForm: '',
+        baseUnit: 'TABLET',
+        groupCodes: [],
+        referenceSource: '',
+        referenceText: '',
+        allergenCodes: [],
+        ingredients: [{ name: '', amount: undefined as unknown as number }],
+      })
+    }
   }
+
+  useEffect(() => {
+    if (editing !== undefined) {
+      form.resetFields()
+      if (editing) {
+        const activeIngs = editing.activeIngredients && editing.activeIngredients.length > 0
+          ? editing.activeIngredients.map(item => ({ name: item.ingredient?.name ?? '', amount: Number(item.amount) }))
+          : [{ name: '', amount: undefined as unknown as number }]
+        form.setFieldsValue({
+          code: editing.code,
+          name: editing.name,
+          strength: editing.strength,
+          dosageForm: editing.dosageForm,
+          baseUnit: editing.baseUnit,
+          groupCodes: (editing.groups || []).map(g => g.code),
+          referenceSource: editing.referenceSource ?? '',
+          referenceText: editing.referenceText ?? '',
+          allergenCodes: (editing.allergens || []).map(a => a.code),
+          ingredients: activeIngs,
+        })
+      } else {
+        form.setFieldsValue({
+          code: '',
+          name: '',
+          strength: '',
+          dosageForm: '',
+          baseUnit: 'TABLET',
+          groupCodes: [],
+          referenceSource: '',
+          referenceText: '',
+          allergenCodes: [],
+          ingredients: [{ name: '', amount: undefined as unknown as number }],
+        })
+      }
+    }
+  }, [editing, form])
 
   function replace(row: MedicationRow) {
     setRows(previous => previous.some(item => item.id === row.id)
@@ -148,8 +217,8 @@ export function Medications({ token, onExpired, readOnly }: { token: string; onE
           </Popconfirm>}
         </Space> }] : []),
     ]} />
-    {editing !== undefined && <Modal open title={editing ? 'Sửa thuốc' : 'Thêm thuốc'} okText="Lưu thuốc" cancelText="Hủy"
-      confirmLoading={busy} onOk={() => form.submit()} onCancel={() => { if (!busy) setEditing(undefined) }}>
+    {editing !== undefined && <Modal destroyOnClose open title={editing ? 'Sửa thuốc' : 'Thêm thuốc'} okText="Lưu thuốc" cancelText="Hủy"
+      confirmLoading={busy} onOk={() => form.submit()} onCancel={() => { if (!busy) { setEditing(undefined); form.resetFields() } }}>
       <Form form={form} preserve={false} layout="vertical" onFinish={save} initialValues={editing
         ? { ...editing, groupCodes: editing.groups.map(g => g.code), referenceSource: editing.referenceSource ?? '', referenceText: editing.referenceText ?? '', allergenCodes: editing.allergens.map(a => a.code), ingredients: editing.activeIngredients.map(item => ({ name: item.ingredient.name, amount: Number(item.amount) })) }
         : { baseUnit: 'TABLET', ingredients: [{}] }}>
